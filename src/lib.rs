@@ -3,7 +3,10 @@
 pub mod emit;
 pub mod model;
 pub mod parse;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod render;
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;
 
 pub use model::Schema;
 pub use parse::Warning;

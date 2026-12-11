@@ -15,6 +15,11 @@ Statements it can't parse (stored procedures, vendor extensions, `INSERT`s
 with odd syntax) are skipped with a warning, and the rest of the file is still
 used.
 
+There is also a web version at <https://kyclark.github.io/sql-er/>: paste
+DDL or open a file and the diagram is drawn in the browser, with no
+install and nothing uploaded. It has the same options except the image
+formats (it saves SVG and PNG, and copies Mermaid, PlantUML, DOT and JSON).
+
 ## Install
 
 ```sh
@@ -108,3 +113,22 @@ cargo test
 ```
 
 The tests that render SVG are skipped when GraphViz isn't installed.
+
+### The web page
+
+`web/` holds the page published to GitHub Pages by
+`.github/workflows/pages.yml`. The parser and the text emitters are compiled
+to WebAssembly (`src/wasm.rs`, built only for `wasm32`), and the page draws
+the DOT with GraphViz compiled to WebAssembly, vendored in
+`web/vendor/graphviz/` (see the README there). Both run in a web worker
+(`web/worker.js`) so a large schema doesn't block typing.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+./web/build.sh                       # writes web/pkg/ and web/samples/
+python3 -m http.server 8080 -d web   # then open http://localhost:8080
+```
+
+The wasm-bindgen CLI must match the `wasm-bindgen` version in `Cargo.toml`.
+`?sample=shop` or `?sample=mdrepo` in the address loads a sample.

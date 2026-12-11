@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sql-er: ER diagrams from SQL DDL</title>
+<meta name="description" content="Paste CREATE TABLE statements and get an entity-relationship diagram. Runs in your browser; nothing is uploaded.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#121417);--panel:light-dark(#fff,#1b1e22);--ink:light-dark(#15171a,#e9eaec);--soft:light-dark(#5b6068,#a3a8b0);--line:light-dark(#d5d8dd,#33373d);--field:light-dark(#f8f9fa,#14171a);--hot:#0b6bcb;--warn:light-dark(#8a5300,#f0b45a);--bad:light-dark(#b42318,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1440px;margin:0 auto;padding:clamp(16px,2.5vw,32px) max(3vw,14px)}
+.home{font-size:14px;color:var(--soft);margin:0 0 8px}.home a{color:inherit;text-underline-offset:3px}.home a:hover{color:var(--ink)}
+h1{font-size:clamp(28px,3.5vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;font-weight:650}
+.lede{margin:0 0 18px;max-width:70ch;color:var(--soft)}
+.lede a{color:inherit}
+main{display:grid;grid-template-columns:minmax(320px,420px) minmax(0,1fr);gap:16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card+.card{margin-top:16px}
+.card h2{font-size:15px;font-weight:600;margin:0}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,.btn{font:inherit;font-size:14px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--soft)}
+button:disabled{opacity:.45;cursor:default;border-color:var(--line)}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+textarea{display:block;width:100%;height:clamp(240px,40vh,460px);resize:vertical;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px;tab-size:4}
+.drop textarea{border-color:var(--hot);border-style:dashed;background:light-dark(#eef5fd,#132131)}
+.hint{font-size:13px;color:var(--soft);margin:8px 0 0}
+.hint .link{all:unset;color:var(--hot);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.hint .link:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center}
+.grid label{font-size:14px}
+input[type=text],select{font:inherit;font-size:14px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 10px;width:100%}
+input[type=text]::placeholder{color:var(--soft);opacity:.8}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:max-content}
+.seg button{border:0;border-radius:0;min-height:34px;padding:0 11px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:12px}
+.checks label{display:flex;gap:8px;align-items:center;font-size:14px;min-height:32px;cursor:pointer}
+.checks input{width:17px;height:17px;accent-color:var(--hot);margin:0}
+.out{position:sticky;top:12px}
+.tabs{display:flex;gap:2px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:3px;width:max-content;max-width:100%;overflow-x:auto}
+.tabs button{border:0;background:none;min-height:32px;border-radius:6px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--panel)}
+.status{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.status.bad{color:var(--bad)}
+.stage{position:relative;height:calc(100vh - 210px);min-height:360px;border:1px solid var(--line);border-radius:8px;overflow:auto;background:#fff;cursor:grab;touch-action:none}
+.stage.panning{cursor:grabbing;user-select:none}
+.stage svg{display:block;margin:auto}
+.msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;white-space:pre-line;color:#5b6068;font-size:15px;cursor:default}
+.msg.bad{color:#b42318}
+.busy{position:absolute;top:8px;right:10px;font-size:13px;color:#5b6068;background:#fffc;padding:2px 8px;border-radius:6px}
+pre.code{margin:0;height:calc(100vh - 210px);min-height:360px;overflow:auto;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre}
+details.warn{margin-top:10px;font-size:14px}
+details.warn summary{cursor:pointer;color:var(--warn)}
+details.warn ul{margin:6px 0 0;padding-left:20px;max-height:200px;overflow:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--soft)}
+footer{font-size:13px;color:var(--soft);margin-top:20px}
+footer a{color:inherit}
+@media (max-width:860px){
+  main{grid-template-columns:1fr}
+  .out{position:static}
+  .stage,pre.code{height:70vh}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="home"><a href="https://kyclark.github.io/">Ken Youens-Clark</a> · <a href="https://github.com/kyclark/sql-er">Source on GitHub</a></nav>
+  <h1>sql-er</h1>
+  <p class="lede">Paste <code>CREATE TABLE</code> and <code>ALTER TABLE</code> statements (a <code>pg_dump --schema-only</code>, a migration, a <code>.schema</code>) and get an entity-relationship diagram. Everything runs in your browser; your SQL is not uploaded.</p>
+
+  <main>
+    <div>
+      <section class="card" id="input">
+        <div class="head">
+          <h2><label for="sql">SQL</label></h2>
+          <div class="tools">
+            <label class="btn" for="file">Open file…</label>
+            <input type="file" id="file" accept=".sql,.ddl,.txt,text/plain" multiple hidden>
+            <button type="button" id="clear">Clear</button>
+          </div>
+        </div>
+        <textarea id="sql" spellcheck="false" autocomplete="off" placeholder="CREATE TABLE author (&#10;    author_id int PRIMARY KEY,&#10;    name      text NOT NULL&#10;);&#10;&#10;CREATE TABLE book (&#10;    book_id   int PRIMARY KEY,&#10;    author_id int REFERENCES author&#10;);"></textarea>
+        <p class="hint">Try a sample: <button type="button" class="link" data-sample="shop">shop</button> · <button type="button" class="link" data-sample="mdrepo">MDRepo</button>. You can also drop .sql files here. Statements that can't be parsed are skipped and listed as warnings.</p>
+      </section>
+
+      <section class="card" id="opts">
+        <div class="head"><h2>Options</h2><button type="button" id="reset">Reset</button></div>
+        <div class="grid">
+          <label for="dialect">Dialect</label>
+          <select id="dialect">
+            <option value="generic">Generic</option>
+            <option value="postgres">PostgreSQL</option>
+            <option value="mysql">MySQL / MariaDB</option>
+            <option value="sqlite">SQLite</option>
+            <option value="mssql">SQL Server / Sybase</option>
+            <option value="oracle">Oracle</option>
+            <option value="snowflake">Snowflake</option>
+            <option value="bigquery">BigQuery</option>
+            <option value="duckdb">DuckDB</option>
+            <option value="redshift">Redshift</option>
+            <option value="ansi">ANSI</option>
+          </select>
+          <label for="title">Title</label>
+          <input type="text" id="title" placeholder="none">
+          <span>Direction</span>
+          <div class="seg" id="rankdir" role="group" aria-label="Direction">
+            <button type="button" data-v="LR" aria-pressed="true" title="Left to right">→</button>
+            <button type="button" data-v="TB" aria-pressed="false" title="Top to bottom">↓</button>
+            <button type="button" data-v="RL" aria-pressed="false" title="Right to left">←</button>
+            <button type="button" data-v="BT" aria-pressed="false" title="Bottom to top">↑</button>
+          </div>
+          <label for="engine">Layout</label>
+          <select id="engine">
+            <option value="dot">dot (layered)</option>
+            <option value="neato">neato</option>
+            <option value="fdp">fdp</option>
+            <option value="sfdp">sfdp</option>
+            <option value="circo">circo</option>
+            <option value="twopi">twopi</option>
+          </select>
+          <label for="include">Include</label>
+          <input type="text" id="include" placeholder="regex, e.g. ^billing\." spellcheck="false">
+          <label for="exclude">Exclude</label>
+          <input type="text" id="exclude" placeholder="regex, e.g. _(log|audit)$" spellcheck="false">
+          <label for="strip">Strip schema</label>
+          <input type="text" id="strip" placeholder="e.g. public, app" spellcheck="false">
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="keys_only"> Key columns only</label>
+          <label><input type="checkbox" id="no_types"> Hide types</label>
+          <label><input type="checkbox" id="skip_isolated"> Skip isolated tables</label>
+          <label><input type="checkbox" id="infer_fks"> Guess foreign keys</label>
+        </div>
+        <p class="hint">Guessed foreign keys come from column names like <code>customer_id</code> and are drawn dashed. Dashed boxes are tables that are referenced but not defined.</p>
+      </section>
+    </div>
+
+    <section class="card out" aria-label="Output">
+      <div class="head">
+        <div class="tabs" role="tablist" aria-label="Output format">
+          <button type="button" role="tab" data-tab="svg" aria-selected="true">Diagram</button>
+          <button type="button" role="tab" data-tab="mermaid" aria-selected="false">Mermaid</button>
+          <button type="button" role="tab" data-tab="plantuml" aria-selected="false">PlantUML</button>
+          <button type="button" role="tab" data-tab="dot" aria-selected="false">DOT</button>
+          <button type="button" role="tab" data-tab="json" aria-selected="false">JSON</button>
+        </div>
+        <span class="status" id="status" aria-live="polite"></span>
+      </div>
+      <div class="head">
+        <div class="tools" id="zoom">
+          <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button>
+          <button type="button" data-zoom="fit">Fit</button>
+          <button type="button" data-zoom="one">100%</button>
+          <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button>
+        </div>
+        <div class="tools">
+          <button type="button" id="copy">Copy</button>
+          <button type="button" id="dl">Download SVG</button>
+          <button type="button" id="dlpng">Download PNG</button>
+        </div>
+      </div>
+      <div class="stage" id="stage" tabindex="0" aria-label="Diagram; drag to pan">
+        <div class="msg" id="msg">Loading…</div>
+        <span class="busy" id="busy" hidden>Drawing…</span>
+      </div>
+      <pre class="code" id="code" hidden tabindex="0"></pre>
+      <details class="warn" id="warn" hidden><summary></summary><ul></ul></details>
+    </section>
+  </main>
+
+  <footer>Parsing by <a href="https://crates.io/crates/sqlparser">sqlparser</a>, compiled to WebAssembly with the rest of <a href="https://github.com/kyclark/sql-er">sql-er</a>; layout by <a href="https://graphviz.org/">GraphViz</a> via <a href="https://github.com/hpcc-systems/hpcc-js-wasm">@hpcc-js/wasm-graphviz</a>. The command-line version also writes PNG, PDF and JPG.</footer>
+</div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const sqlBox = $("sql"), stage = $("stage"), msg = $("msg"), code = $("code");
+const STORE = "sql-er:v1";
+const DEFAULTS = {dialect: "generic", title: "", rankdir: "LR", engine: "dot", include: "", exclude: "",
+  strip: "", keys_only: false, no_types: false, skip_isolated: false, infer_fks: false};
+const SAMPLES = {
+  shop: {file: "samples/shop.sql", opts: {dialect: "postgres", strip: "shop", title: ""}},
+  mdrepo: {file: "samples/mdrepo.sql", opts: {dialect: "postgres", strip: "public", title: "MDRepo"}},
+};
+const TEXT = ["dialect", "title", "engine", "include", "exclude", "strip"];
+const CHECKS = ["keys_only", "no_types", "skip_isolated", "infer_fks"];
+
+let opts = {...DEFAULTS};
+let tab = "svg";
+let last = null;          // the latest result from the worker
+let scale = null;         // null: fit to the stage
+let svgSize = null;       // natural size of the diagram in CSS px
+
+// ---- options <-> controls ----
+function showOpts() {
+  for (const k of TEXT) $(k).value = opts[k];
+  for (const k of CHECKS) $(k).checked = opts[k];
+  for (const b of $("rankdir").children) b.setAttribute("aria-pressed", b.dataset.v === opts.rankdir);
+}
+for (const k of TEXT) $(k).addEventListener("input", () => { opts[k] = $(k).value; changed(); });
+for (const k of CHECKS) $(k).addEventListener("change", () => { opts[k] = $(k).checked; changed(); });
+$("rankdir").addEventListener("click", (e) => {
+  const v = e.target.closest("button")?.dataset.v;
+  if (v) { opts.rankdir = v; showOpts(); changed(); }
+});
+$("reset").addEventListener("click", () => { opts = {...DEFAULTS}; showOpts(); changed(); });
+
+// ---- input: typing, files, samples ----
+sqlBox.addEventListener("input", changed);
+$("clear").addEventListener("click", () => { sqlBox.value = ""; changed(); sqlBox.focus(); });
+async function readFiles(files) {
+  const texts = await Promise.all([...files].map(async (f) =>
+    // Old dumps are often Latin-1; don't fail on stray bytes.
+    new TextDecoder("utf-8").decode(await f.arrayBuffer())));
+  if (texts.length) { sqlBox.value = texts.join("\n\n"); changed(); }
+}
+$("file").addEventListener("change", (e) => { readFiles(e.target.files); e.target.value = ""; });
+const card = $("input");
+card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("drop"); });
+card.addEventListener("dragleave", (e) => { if (!card.contains(e.relatedTarget)) card.classList.remove("drop"); });
+card.addEventListener("drop", (e) => {
+  e.preventDefault(); card.classList.remove("drop");
+  if (e.dataTransfer.files.length) readFiles(e.dataTransfer.files);
+});
+async function loadSample(name) {
+  const s = SAMPLES[name];
+  try {
+    const r = await fetch(s.file);
+    if (!r.ok) throw new Error(r.status);
+    sqlBox.value = await r.text();
+  } catch (e) {
+    setStatus(`Could not load the sample (${e.message})`, true);
+    return;
+  }
+  opts = {...DEFAULTS, ...s.opts};
+  showOpts(); scale = null; changed();
+}
+document.querySelectorAll("[data-sample]").forEach((b) =>
+  b.addEventListener("click", () => loadSample(b.dataset.sample)));
+
+// ---- the worker ----
+const worker = new Worker("worker.js", {type: "module"});
+let seq = 0, pending = false, waiting = null, timer = 0;
+worker.onmessage = ({data}) => {
+  pending = false;
+  if (waiting) { const w = waiting; waiting = null; post(w); }
+  if (data.fatal) { showMsg(`Could not start: ${data.fatal}`, true); return; }
+  if (data.id === seq) { $("busy").hidden = true; show(data.result); }   // skip stale results
+};
+worker.onerror = (e) => showMsg(`Could not start: ${e.message || "the worker failed to load"}`, true);
+function post(job) {
+  if (pending) { waiting = job; return; }   // only the newest waiting job matters
+  pending = true; worker.postMessage(job);
+}
+function changed() {
+  save();
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (!sqlBox.value.trim()) { seq++; last = null; $("warn").hidden = true; showMsg("Paste some SQL, open a file, or try a sample."); render(); return; }
+    $("busy").hidden = false;
+    const list = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
+    post({id: ++seq, sql: sqlBox.value, engine: opts.engine, options: {
+      dialect: opts.dialect, title: opts.title, rankdir: opts.rankdir,
+      include: opts.include.trim() ? [opts.include] : [], exclude: opts.exclude.trim() ? [opts.exclude] : [],
+      strip_schema: list(opts.strip), keys_only: opts.keys_only, no_types: opts.no_types,
+      skip_isolated: opts.skip_isolated, infer_fks: opts.infer_fks}});
+  }, 250);
+}
+
+// ---- output ----
+function setStatus(text, bad = false) { const s = $("status"); s.textContent = text; s.classList.toggle("bad", bad); }
+function showMsg(text, bad = false) {
+  stage.querySelector("svg")?.remove();
+  svgSize = null;
+  msg.textContent = text; msg.classList.toggle("bad", bad); msg.hidden = false;
+  $("busy").hidden = true;
+  setStatus("");
+  buttons();
+}
+function show(r) {
+  last = r;
+  const w = $("warn");
+  w.hidden = !r.warnings.length;
+  if (r.warnings.length) {
+    w.querySelector("summary").textContent = `${r.warnings.length} warning${r.warnings.length > 1 ? "s" : ""}`;
+    w.querySelector("ul").replaceChildren(...r.warnings.map((t) => Object.assign(document.createElement("li"), {textContent: t})));
+  }
+  if (r.error) { showMsg(r.error, true); return; }
+  setStatus(`${r.tables} table${r.tables === 1 ? "" : "s"} · ${r.foreign_keys} foreign key${r.foreign_keys === 1 ? "" : "s"}`);
+  if (r.svgError) { showMsg(`GraphViz could not draw this: ${r.svgError}`, true); return; }
+  const doc = new DOMParser().parseFromString(r.svg, "image/svg+xml");
+  const svg = document.importNode(doc.documentElement, true);
+  const pt = (v) => parseFloat(v) * (String(v).endsWith("pt") ? 4 / 3 : 1);
+  svgSize = {w: pt(svg.getAttribute("width")), h: pt(svg.getAttribute("height"))};
+  msg.hidden = true;
+  stage.querySelector("svg")?.remove();
+  stage.prepend(svg);
+  applyZoom();
+  render();
+}
+function render() {
+  const isSvg = tab === "svg";
+  stage.hidden = !isSvg; code.hidden = isSvg;
+  if (!isSvg) code.textContent = last && !last.error ? last[tab] : "";
+  buttons();
+}
+function buttons() {
+  const ok = !!(last && !last.error);
+  const isSvg = tab === "svg";
+  $("copy").disabled = !ok || (isSvg && !last.svg);
+  $("copy").textContent = isSvg ? "Copy SVG" : "Copy";
+  $("dl").disabled = !ok || (isSvg && !last.svg);
+  $("dl").textContent = isSvg ? "Download SVG" : `Download .${EXT[tab]}`;
+  $("dlpng").hidden = !isSvg;
+  $("dlpng").disabled = !svgSize;
+  $("zoom").style.visibility = isSvg ? "visible" : "hidden";
+  for (const b of $("zoom").children) b.disabled = !svgSize;
+}
+document.querySelector(".tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (!b) return;
+  tab = b.dataset.tab;
+  for (const t of document.querySelectorAll("[data-tab]")) t.setAttribute("aria-selected", t === b);
+  render();
+});
+
+// ---- zoom and pan ----
+function fitScale() {
+  if (!svgSize) return 1;
+  const pad = 24;
+  return Math.min(1, (stage.clientWidth - pad) / svgSize.w, (stage.clientHeight - pad) / svgSize.h);
+}
+function applyZoom() {
+  const svg = stage.querySelector("svg");
+  if (!svg || !svgSize) return;
+  const s = scale ?? fitScale();
+  svg.style.width = `${svgSize.w * s}px`;
+  svg.style.height = `${svgSize.h * s}px`;
+  svg.style.marginTop = `${Math.max(0, (stage.clientHeight - svgSize.h * s) / 2)}px`;
+}
+$("zoom").addEventListener("click", (e) => {
+  const z = e.target.closest("[data-zoom]")?.dataset.zoom;
+  if (!z || !svgSize) return;
+  const now = scale ?? fitScale();
+  const cx = (stage.scrollLeft + stage.clientWidth / 2) / now, cy = (stage.scrollTop + stage.clientHeight / 2) / now;
+  scale = z === "fit" ? null : z === "one" ? 1 : Math.max(0.05, Math.min(4, now * (z === "in" ? 1.25 : 0.8)));
+  applyZoom();
+  const s = scale ?? fitScale();
+  stage.scrollLeft = cx * s - stage.clientWidth / 2;
+  stage.scrollTop = cy * s - stage.clientHeight / 2;
+});
+new ResizeObserver(() => { if (scale === null) applyZoom(); }).observe(stage);
+let pan = null;
+stage.addEventListener("pointerdown", (e) => {
+  if (!svgSize || e.button !== 0) return;
+  pan = {x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop};
+  stage.setPointerCapture(e.pointerId); stage.classList.add("panning");
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!pan) return;
+  stage.scrollLeft = pan.l - (e.clientX - pan.x);
+  stage.scrollTop = pan.t - (e.clientY - pan.y);
+});
+const endPan = () => { pan = null; stage.classList.remove("panning"); };
+stage.addEventListener("pointerup", endPan);
+stage.addEventListener("pointercancel", endPan);
+
+// ---- copy and download ----
+const EXT = {svg: "svg", mermaid: "mmd", plantuml: "puml", dot: "dot", json: "json"};
+const MIME = {svg: "image/svg+xml", mermaid: "text/plain", plantuml: "text/plain", dot: "text/vnd.graphviz", json: "application/json"};
+function baseName() {
+  return (opts.title.trim() || "schema").replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "") || "schema";
+}
+function download(blob, name) {
+  const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: name});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("copy").addEventListener("click", async () => {
+  const b = $("copy"), label = b.textContent;
+  try { await navigator.clipboard.writeText(last[tab]); b.textContent = "Copied"; }
+  catch { b.textContent = "Copy failed"; }
+  setTimeout(() => { b.textContent = label; }, 1200);
+});
+$("dl").addEventListener("click", () =>
+  download(new Blob([last[tab]], {type: MIME[tab]}), `${baseName()}.${EXT[tab]}`));
+$("dlpng").addEventListener("click", () => {
+  const ratio = 2, img = new Image();
+  const url = URL.createObjectURL(new Blob([last.svg], {type: "image/svg+xml"}));
+  img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = Math.round(svgSize.w * ratio); c.height = Math.round(svgSize.h * ratio);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob((b) => b ? download(b, `${baseName()}.png`) : setStatus("The diagram is too big for a PNG; use SVG", true), "image/png");
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); setStatus("Could not make a PNG; use SVG", true); };
+  img.src = url;
+});
+
+// ---- remember the input between visits ----
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify({sql: sqlBox.value, opts})); } catch { /* full or blocked */ }
+}
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(STORE)); } catch { /* none */ }
+const asked = new URLSearchParams(location.search).get("sample");
+if (asked in SAMPLES) {
+  showOpts(); loadSample(asked);
+} else if (saved && typeof saved.sql === "string") {
+  opts = {...DEFAULTS, ...saved.opts};
+  sqlBox.value = saved.sql;
+  showOpts(); changed();
+} else {
+  showOpts(); loadSample("shop");
+}
+</script>
+</body>
+</html>

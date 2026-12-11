@@ -1,0 +1,50 @@
+# Checks formatting, then tests and lints sql-er with the latest stable
+# Rust, for the host and for WebAssembly (the web page's build).
+#
+# The monthly run catches breakage that comes from new compiler releases
+# rather than from changes here. GitHub pauses scheduled workflows after
+# 60 days without repository activity; re-enable it on the Actions tab if
+# that happens.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format
+        run: cargo fmt --check
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: wasm32-unknown-unknown
+      # For the test that renders an SVG
+      - name: Install GraphViz
+        run: sudo apt-get install -y graphviz
+      - name: Test
+        run: cargo test --locked
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Clippy for WebAssembly
+        run: cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
+      - name: Build for WebAssembly
+        run: cargo build --locked --release --lib --target wasm32-unknown-unknown

@@ -3,6 +3,10 @@ name = "sql-er"
 version = "0.1.0"
 edition = "2024"
 
+[lib]
+# cdylib: the WebAssembly module for web/; rlib: the sql-er program and tests
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
 anyhow = "1.0.104"
 clap = { version = "4", features = ["derive", "env"] }
@@ -10,3 +14,14 @@ regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 sqlparser = "0.63"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# Must match the wasm-bindgen CLI (web/build.sh, .github/workflows/pages.yml)
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+# A smaller download for the page
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
