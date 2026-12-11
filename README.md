@@ -131,4 +131,4 @@ python3 -m http.server 8080 -d web   # then open http://localhost:8080
 ```
 
 The wasm-bindgen CLI must match the `wasm-bindgen` version in `Cargo.toml`.
-`?sample=shop` or `?sample=mdrepo` in the address loads a sample.
+`?sample=shop` in the address loads the sample.

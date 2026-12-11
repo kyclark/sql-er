@@ -85,7 +85,7 @@ footer a{color:inherit}
           </div>
         </div>
         <textarea id="sql" spellcheck="false" autocomplete="off" placeholder="CREATE TABLE author (&#10;    author_id int PRIMARY KEY,&#10;    name      text NOT NULL&#10;);&#10;&#10;CREATE TABLE book (&#10;    book_id   int PRIMARY KEY,&#10;    author_id int REFERENCES author&#10;);"></textarea>
-        <p class="hint">Try a sample: <button type="button" class="link" data-sample="shop">shop</button> · <button type="button" class="link" data-sample="mdrepo">MDRepo</button>. You can also drop .sql files here. Statements that can't be parsed are skipped and listed as warnings.</p>
+        <p class="hint"><button type="button" class="link" data-sample="shop">Try a sample</button>. You can also drop .sql files here. Statements that can't be parsed are skipped and listed as warnings.</p>
       </section>
 
       <section class="card" id="opts">
@@ -185,7 +185,6 @@ const DEFAULTS = {dialect: "generic", title: "", rankdir: "LR", engine: "dot", i
   strip: "", keys_only: false, no_types: false, skip_isolated: false, infer_fks: false};
 const SAMPLES = {
   shop: {file: "samples/shop.sql", opts: {dialect: "postgres", strip: "shop", title: ""}},
-  mdrepo: {file: "samples/mdrepo.sql", opts: {dialect: "postgres", strip: "public", title: "MDRepo"}},
 };
 const TEXT = ["dialect", "title", "engine", "include", "exclude", "strip"];
 const CHECKS = ["keys_only", "no_types", "skip_isolated", "infer_fks"];

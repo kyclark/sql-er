@@ -12,5 +12,5 @@ wasm-bindgen --target web --no-typescript --out-dir web/pkg \
     target/wasm32-unknown-unknown/release/sql_er.wasm
 # The page's samples
 mkdir -p web/samples
-cp tests/data/shop.sql mdrepo.sql web/samples/
+cp tests/data/shop.sql web/samples/
 ls -l web/pkg web/samples
