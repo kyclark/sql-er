@@ -124,9 +124,9 @@ footer a{color:inherit}
             <option value="twopi">twopi</option>
           </select>
           <label for="include">Include</label>
-          <input type="text" id="include" placeholder="regex, e.g. ^billing\." spellcheck="false">
+          <input type="text" id="include" placeholder="regex, e.g. ^billing\." title="A regular expression; join several with |" spellcheck="false">
           <label for="exclude">Exclude</label>
-          <input type="text" id="exclude" placeholder="regex, e.g. _(log|audit)$" spellcheck="false">
+          <input type="text" id="exclude" placeholder="regex, e.g. ^django_|_log$" title="A regular expression; join several with |" spellcheck="false">
           <label for="strip">Strip schema</label>
           <input type="text" id="strip" placeholder="e.g. public, app" spellcheck="false">
         </div>
@@ -136,6 +136,7 @@ footer a{color:inherit}
           <label><input type="checkbox" id="skip_isolated"> Skip isolated tables</label>
           <label><input type="checkbox" id="infer_fks"> Guess foreign keys</label>
         </div>
+        <p class="hint">Include and Exclude are regular expressions matched against table names (after Strip schema). For several, join them with <code>|</code>, e.g. <code>^django_|^auth_|_log$</code>. Strip schema takes a comma-separated list.</p>
         <p class="hint">Guessed foreign keys come from column names like <code>customer_id</code> and are drawn dashed. Dashed boxes are tables that are referenced but not defined.</p>
       </section>
     </div>
