@@ -1,0 +1,3 @@
+# The code is written to 88 columns (as ~/.rustfmt.toml has it); this file
+# makes CI and other machines agree.
+max_width = 88
